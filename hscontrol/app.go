@@ -217,59 +217,7 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 	}
 
 	// Initialize ephemeral garbage collector
-	ephemeralGC := db.NewEphemeralGarbageCollector(func(ni types.NodeID) {
-		glog := log.With().Caller().Str(zf.Component, "ephemeral-gc").Logger()
-
-		node, ok := app.state.GetNodeByID(ni)
-		if !ok {
-			// A delete that raced this timer already did its job.
-			glog.Debug().
-				Uint64(zf.NodeID, ni.Uint64()).
-				Msg("node already deleted, skipping")
-
-			return
-		}
-
-		glog = glog.With().EmbedObject(node).Logger()
-
-		// Schedule and Cancel run outside the session transition, so a
-		// disconnecting session can arm a timer after a reconnect already
-		// cancelled it. The session count is authoritative; a stale timer
-		// is dropped and the next disconnect arms a fresh one. Not Online():
-		// an expired node keeps polling while offline.
-		// ponytail: a Connect between this check and DeleteNode still loses
-		// the node; only reachable after a full inactivity timeout. Needs a
-		// delete-if-idle in State if that edge matters.
-		if node.ActiveSessions() > 0 {
-			glog.Debug().Msg("node has a live session, skipping")
-
-			return
-		}
-
-		// A user claiming a tagged node can clear its ephemeral flag after
-		// the timer is armed.
-		if !node.IsEphemeral() {
-			glog.Debug().Msg("node is no longer ephemeral, skipping")
-
-			return
-		}
-
-		changes, err := app.state.DeleteNode(node)
-		app.Change(changes...)
-
-		if errors.Is(err, state.ErrNodeNotInNodeStore) {
-			glog.Debug().Msg("node already deleted")
-
-			return
-		}
-
-		if err != nil {
-			glog.Error().Err(err).Msg("node deletion failed")
-			return
-		}
-
-		glog.Debug().Msg("node deleted after inactivity timeout")
-	})
+	ephemeralGC := db.NewEphemeralGarbageCollector(app.collectEphemeralNode)
 	app.ephemeralGC = ephemeralGC
 
 	app.authProvider, err = app.newAuthProvider(ctx, oidcClientSecret)
@@ -306,6 +254,63 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 	}
 
 	return &app, nil
+}
+
+// collectEphemeralNode deletes the ephemeral node ni once its garbage
+// collection timeout is reached, unless it came back or stopped being
+// ephemeral meanwhile.
+func (h *Headscale) collectEphemeralNode(ni types.NodeID) {
+	glog := log.With().Caller().Str(zf.Component, "ephemeral-gc").Logger()
+
+	node, ok := h.state.GetNodeByID(ni)
+	if !ok {
+		// A delete that raced this timer already did its job.
+		glog.Debug().
+			Uint64(zf.NodeID, ni.Uint64()).
+			Msg("node already deleted, skipping")
+
+		return
+	}
+
+	glog = glog.With().EmbedObject(node).Logger()
+
+	// Schedule and Cancel run outside the session transition, so a
+	// disconnecting session can arm a timer after a reconnect already
+	// cancelled it. The session count is authoritative; a stale timer
+	// is dropped and the next disconnect arms a fresh one. Not Online():
+	// an expired node keeps polling while offline.
+	// ponytail: a Connect between this check and DeleteNode still loses
+	// the node; only reachable after a full inactivity timeout. Needs a
+	// delete-if-idle in State if that edge matters.
+	if node.ActiveSessions() > 0 {
+		glog.Debug().Msg("node has a live session, skipping")
+
+		return
+	}
+
+	// A user claiming a tagged node can clear its ephemeral flag after
+	// the timer is armed.
+	if !node.IsEphemeral() {
+		glog.Debug().Msg("node is no longer ephemeral, skipping")
+
+		return
+	}
+
+	changes, err := h.state.DeleteNode(node)
+	h.Change(changes...)
+
+	if errors.Is(err, state.ErrNodeNotInNodeStore) {
+		glog.Debug().Msg("node already deleted")
+
+		return
+	}
+
+	if err != nil {
+		glog.Error().Err(err).Msg("node deletion failed")
+		return
+	}
+
+	glog.Debug().Msg("node deleted after inactivity timeout")
 }
 
 func readOrCreatePrivateKey(path string) (*key.MachinePrivate, error) {
