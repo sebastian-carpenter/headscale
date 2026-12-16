@@ -61,3 +61,14 @@ Headscale doesn't provide a built-in web interface but users may pick one from t
       UI
 
 You can ask for support on our [Discord server](https://discord.gg/c84AZQhmpx) in the "web-interfaces" channel.
+
+## Serving a web interface from headscale
+
+Headscale can serve a static web interface itself at `/admin/`, without a
+reverse proxy: set [`admin_ui.path`](../configuration-options.md#admin_ui.path)
+to the directory of its build. The directory must contain an `index.html`, and
+every file in it is public; the interface still needs an API key to call the
+API.
+
+For headscale-admin, build it with `ENDPOINT=/admin` so that it loads its files
+from `/admin/`.

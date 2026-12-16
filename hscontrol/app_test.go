@@ -453,6 +453,123 @@ func TestNewHeadscaleClosesTheDatabaseOnError(t *testing.T) {
 	}
 }
 
+// adminUIConfig is validConfig serving the admin UI from the relative path
+// "admin", resolved against ConfigDir, a directory of its own. index, when
+// set, is written as admin/index.html.
+func adminUIConfig(t *testing.T, index string) (types.Config, string) {
+	t.Helper()
+
+	cfg := validConfig(t)
+	cfg.ConfigDir = t.TempDir()
+	cfg.AdminUI.Path = "admin"
+
+	dir := filepath.Join(cfg.ConfigDir, "admin")
+	require.NoError(t, os.Mkdir(dir, 0o750))
+
+	if index != "" {
+		require.NoError(
+			t,
+			os.WriteFile(filepath.Join(dir, "index.html"), []byte(index), 0o600),
+		)
+	}
+
+	return cfg, dir
+}
+
+// TestNewHeadscaleAdminUI: startup resolves a relative admin_ui.path against
+// the configuration's directory and the router serves it at /admin/.
+func TestNewHeadscaleAdminUI(t *testing.T) {
+	cfg, _ := adminUIConfig(t, "<html>admin</html>")
+
+	app, err := NewHeadscale(t.Context(), &cfg)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		app.closeAdminUI()
+		_ = app.state.Close()
+	})
+
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		types.AdminUIPrefix+"/",
+		nil,
+	)
+	rec := httptest.NewRecorder()
+	app.HTTPHandler().ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "<html>admin</html>", rec.Body.String())
+}
+
+// TestNewHeadscaleRejectsBadAdminUI: a directory that cannot serve the UI
+// stops startup with its reason, and leaves the database closed.
+func TestNewHeadscaleRejectsBadAdminUI(t *testing.T) {
+	tests := []struct {
+		name    string
+		edit    func(t *testing.T, cfg *types.Config, dir string)
+		wantErr error
+	}{
+		{
+			name: "missing dir",
+			edit: func(t *testing.T, cfg *types.Config, _ string) {
+				t.Helper()
+
+				cfg.AdminUI.Path = "missing"
+			},
+			wantErr: config.ErrAdminUIDir,
+		},
+		{
+			name:    "no index.html",
+			edit:    func(*testing.T, *types.Config, string) {},
+			wantErr: config.ErrAdminUINoIndex,
+		},
+		{
+			name: "index.html is a dir",
+			edit: func(t *testing.T, _ *types.Config, dir string) {
+				t.Helper()
+
+				require.NoError(t, os.Mkdir(filepath.Join(dir, "index.html"), 0o750))
+			},
+			wantErr: config.ErrAdminUIIndexNotRegular,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, dir := adminUIConfig(t, "")
+			tt.edit(t, &cfg, dir)
+
+			_, err := NewHeadscale(t.Context(), &cfg)
+			require.ErrorIs(t, err, tt.wantErr)
+			require.ErrorContains(t, err, "admin_ui.path: ")
+			// Resolved against ConfigDir, not the working directory.
+			require.ErrorContains(t, err, cfg.AbsPath(cfg.AdminUI.Path))
+
+			assert.Zero(t, openFiles(t, cfg.Database.Sqlite.Path), "database still open")
+		})
+	}
+}
+
+// TestNewHeadscaleClosesAdminUIOnError: a startup that fails after the
+// admin UI opened its directory closes it.
+func TestNewHeadscaleClosesAdminUIOnError(t *testing.T) {
+	cfg, dir := adminUIConfig(t, "<html>admin</html>")
+
+	// Fails in newAuthProvider, after the admin UI opened.
+	issuer := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(issuer.Close)
+
+	cfg.OIDC.Issuer = types.HTTPURL(issuer.URL)
+	cfg.OIDC.ClientID = "id"
+	cfg.OIDC.ClientSecret = "secret"
+	cfg.OIDC.RequireProviderAtStartup = true
+
+	_, err := NewHeadscale(t.Context(), &cfg)
+	require.Error(t, err)
+
+	assert.Zero(t, openFiles(t, dir), "admin UI directory still open")
+}
+
 // TestNewHeadscaleTwiceWithVerifyClients: the derpverify scheme lives on the
 // process-wide default transport; a second server in one process, as an
 // embedder or a test makes, must not panic registering it again.

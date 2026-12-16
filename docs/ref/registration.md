@@ -184,7 +184,8 @@ peer sees it, its MagicDNS name does not resolve, it gets no DNS configuration o
 `derp.server.verify_clients` is on. On the device, `tailscale status` reports that
 it is not yet approved; it starts to work as soon as it is approved, without a new login.
 `tailscale up` prints a link to `<server_url>/admin`; Headscale serves a page there that tells an administrator how to
-approve the device.
+approve the device. With [`admin_ui.path`](configuration-options.md#admin_ui.path) set, the link opens that
+[web interface](integration/web-ui.md#serving-a-web-interface-from-headscale) instead.
 
 What happens to a new device depends on how it registers:
 

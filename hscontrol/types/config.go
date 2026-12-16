@@ -295,6 +295,11 @@ type Config struct { //nolint:recvcheck // MarshalJSON reads a value, so a Confi
 	// [API](https://headscale.net/stable/ref/api/).
 	API APIConfig `koanf:"api"`
 
+	// AdminUI is a static web UI served at `/admin/` on `listen_addr`,
+	// removing the need for a reverse proxy. See
+	// [Web interfaces](https://headscale.net/stable/ref/integration/web-ui/).
+	AdminUI AdminUIConfig `koanf:"admin_ui"`
+
 	// Tuning holds performance settings that rarely need changing.
 	Tuning Tuning `koanf:"tuning"`
 
@@ -965,6 +970,19 @@ type CORSConfig struct {
 	// no CORS headers. `*` is not accepted: this is an admin API.
 	// `/api/v1` never sends CORS headers.
 	AllowedOrigins []string `example:"[\"https://admin.example.com\"]" koanf:"allowed_origins"`
+}
+
+// AdminUIPrefix is the path [AdminUIConfig] serves its build under.
+const AdminUIPrefix = "/admin"
+
+// AdminUIConfig serves a static web UI build from the main listener.
+type AdminUIConfig struct {
+	// Path is the directory of the web UI, relative to the configuration
+	// file. It is served at `/admin/`.
+	// The directory must contain an `index.html`.
+	// The user must have an API key to make use of the web UI.
+	// Empty disables the UI.
+	Path string `example:"\"/var/lib/headscale/admin\"" koanf:"path" nix:"path"`
 }
 
 // PolicyConfig is where the access control policy (ACLs and grants) is

@@ -3457,6 +3457,44 @@ At least 1s. The server estimates the sliding count from the current window and 
     services.headscale.settings.api.rate_limit.window = "1m";
     ```
 
+## `admin_ui` { #admin_ui data-toc-label="admin_ui" }
+
+A static web UI served at `/admin/` on [`listen_addr`](#listen_addr), removing the need for a reverse proxy. See [Web interfaces](integration/web-ui.md).
+
+??? example "All `admin_ui` keys and defaults"
+
+    ```yaml
+    admin_ui:
+      path: ""
+    ```
+
+### `admin_ui.path` { #admin_ui.path data-toc-label="path" }
+
+- **Type:** [string](#type-string)
+- **Default:** `""`
+- **Env:** `HEADSCALE_ADMIN_UI_PATH`
+
+The directory of the web UI, relative to the configuration file. It is served at `/admin/`. The directory must contain an `index.html`. The user must have an API key to make use of the web UI. Empty disables the UI.
+
+=== "YAML"
+
+    ```yaml
+    admin_ui:
+      path: /var/lib/headscale/admin
+    ```
+
+=== "Environment"
+
+    ```shell
+    export HEADSCALE_ADMIN_UI_PATH=/var/lib/headscale/admin
+    ```
+
+=== "NixOS"
+
+    ```nix
+    services.headscale.settings.admin_ui.path = "/var/lib/headscale/admin";
+    ```
+
 ## `tuning` { #tuning data-toc-label="tuning" }
 
 Holds performance settings that rarely need changing.

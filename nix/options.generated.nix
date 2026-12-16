@@ -1036,6 +1036,18 @@ in
       };
     };
   };
+  admin_ui = {
+    path = lib.mkOption {
+      type = t.readFile;
+      default = "";
+      description = ''
+        The directory of the web UI, relative to the configuration file. It is served at `/admin/`. The directory must contain an `index.html`. The user must have an API key to make use of the web UI. Empty disables the UI.
+
+        On NixOS, paths must be absolute.
+      '';
+      example = "/var/lib/headscale/admin";
+    };
+  };
   tuning = {
     batch_change_delay = lib.mkOption {
       type = t.duration;

@@ -92,7 +92,10 @@ func (h *Headscale) createRouter(
 	r.Get("/apple", h.AppleConfigMessage)
 	r.Get("/apple/{platform}", h.ApplePlatformConfig)
 	r.Get("/windows", h.WindowsConfigMessage)
-	r.Get("/admin", h.DeviceApprovalMessage)
+	// The admin UI takes precedence over the generic help menu for approval.
+	if h.adminUI == nil {
+		r.Get("/admin", h.DeviceApprovalMessage)
+	}
 
 	r.Post("/verify", h.VerifyHandler)
 
@@ -139,6 +142,22 @@ func (h *Headscale) createRouter(
 	// Ping response endpoint: receives HEAD from clients responding
 	// to a [tailcfg.PingRequest]. The unguessable ping ID serves as authentication.
 	r.Head("/machine/ping-response", h.PingResponseHandler)
+
+	if h.adminUI != nil {
+		// GET and HEAD only, other methods get chi's 405.
+		redirect := http.RedirectHandler(
+			types.AdminUIPrefix+"/",
+			http.StatusMovedPermanently,
+		)
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			r.Method(method, types.AdminUIPrefix, redirect)
+			r.Method(method, types.AdminUIPrefix+"/*", h.adminUI)
+		}
+
+		log.Info().
+			Str(zf.Path, h.cfg.AbsPath(h.cfg.AdminUI.Path)).
+			Msg("serving admin UI at " + types.AdminUIPrefix + "/")
+	}
 
 	r.Get("/favicon.ico", FaviconHandler)
 	r.Get("/", BlankHandler)

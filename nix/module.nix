@@ -182,7 +182,8 @@ in
           `headscale check all` on the new configuration and abort the switch
           if it fails. It checks the configuration and every file it names
           (policy, DERP maps, extra records, TLS pair, existing noise and DERP
-          keys) as the `headscale` user. Keys are read, never created.
+          keys, admin UI directory) as the `headscale` user. Keys are read,
+          never created.
 
           Both run outside the unit, with its `environment` but not its
           `EnvironmentFile`; the switch check runs only when headscale's unit

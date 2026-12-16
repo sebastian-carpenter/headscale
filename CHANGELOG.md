@@ -1326,6 +1326,7 @@ Every option below is under `services.headscale`.
 
 #### Server and packaging
 
+- `admin_ui.path` serves a static web UI, such as [headscale-admin](https://github.com/GoodiesHQ/headscale-admin), at `/admin/` on `listen_addr`. Headscale serves it itself, so it needs no reverse proxy. [#XXXX](https://github.com/juanfont/headscale/pull/XXXX)
 - `/ready` answers `503` while Headscale starts or stops, for a readiness probe or load balancer. `/health` stays a liveness check. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A stop with `tailsql.enabled` exits 0 instead of 1. A failed start closes the database and removes the unix socket it bound. [#3782](https://github.com/juanfont/headscale/pull/3782)
 - A SIGHUP reloads the certificate from `tls.cert_path` and `tls.key_path` without a restart. A certificate that cannot be loaded or is not valid is logged as an error, and the previous one keeps serving. [#3633](https://github.com/juanfont/headscale/pull/3633)

@@ -105,6 +105,20 @@ func Files(cfg *types.Config) []File {
 		})
 	}
 
+	if p := cfg.AbsPath(cfg.AdminUI.Path); p != "" {
+		files = append(files, File{
+			Key: "admin_ui.path", Path: p,
+			Check: func() error {
+				root, err := OpenAdminUIRoot(p)
+				if err != nil {
+					return err
+				}
+
+				return root.Close()
+			},
+		})
+	}
+
 	return append(files, secretFiles(cfg)...)
 }
 

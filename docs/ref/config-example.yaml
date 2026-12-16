@@ -587,6 +587,16 @@ api:
     # window and a weighted share of the previous one.
     window: 10s
 
+# A static web UI served at `/admin/` on `listen_addr`, removing the need for a
+# reverse proxy. See [Web
+# interfaces](https://headscale.net/stable/ref/integration/web-ui/).
+admin_ui:
+
+  # The directory of the web UI, relative to the configuration file. It is
+  # served at `/admin/`. The directory must contain an `index.html`. The user
+  # must have an API key to make use of the web UI. Empty disables the UI.
+  path: ""
+
 # Holds performance settings that rarely need changing.
 tuning:
 

@@ -89,6 +89,9 @@ type Headscale struct {
 	// router skips the mount and r.RemoteAddr stays as the TCP peer.
 	realIPMiddleware func(http.Handler) http.Handler
 
+	// adminUI serves admin_ui.path. Set to nil when a path is not given.
+	adminUI *adminUI
+
 	// challenges is nil unless dns.certificates is enabled.
 	challenges *dns.Challenges
 
@@ -186,10 +189,12 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		noisePrivateKey: noisePrivateKey,
 		state:           s,
 	}
-	// A later failure must not leave the database or the OIDC cache open.
+	// A later failure must not leave the database, the OIDC cache, or the
+	// admin UI directory open.
 	defer func() {
 		if err != nil {
 			app.closeOIDC()
+			app.closeAdminUI()
 
 			_ = s.Close()
 		}
@@ -214,6 +219,11 @@ func NewHeadscale(ctx context.Context, cfg *types.Config) (_ *Headscale, err err
 		if err != nil {
 			return nil, fmt.Errorf("building trusted_proxies middleware: %w", err)
 		}
+	}
+
+	err = app.openAdminUI()
+	if err != nil {
+		return nil, err
 	}
 
 	// Initialize ephemeral garbage collector

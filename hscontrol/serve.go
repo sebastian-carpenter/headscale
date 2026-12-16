@@ -128,6 +128,7 @@ func (h *Headscale) Serve(ctx context.Context) (err error) {
 	// stops what started, in reverse. State closes last.
 	defer h.closeState(ctx)
 	defer h.closeOIDC()
+	defer h.closeAdminUI()
 	defer h.closeChallenges(ctx)
 
 	capver.CanOldCodeBeCleanedUp()
@@ -653,6 +654,16 @@ func (h *Headscale) closeState(ctx context.Context) {
 func (h *Headscale) closeOIDC() {
 	if p, ok := h.authProvider.(*AuthProviderOIDC); ok {
 		p.authCache.Close()
+	}
+}
+
+// closeAdminUI releases the admin UI directory.
+func (h *Headscale) closeAdminUI() {
+	if h.adminUI != nil {
+		err := h.adminUI.Close()
+		if err != nil {
+			log.Warn().Err(err).Msg("closing admin UI directory")
+		}
 	}
 }
 

@@ -5195,6 +5195,8 @@ database:
 dns:
   magic_dns: false
   override_local_dns: false
+admin_ui:
+  path: ./admin
 `),
 		0o600,
 	))
@@ -5223,6 +5225,16 @@ dns:
 		t,
 		filepath.Join(dir, "policy.hujson"),
 		cfg.AbsPath(cfg.Policy.Path),
+	)
+	assert.Equal(
+		t,
+		"./admin",
+		cfg.AdminUI.Path,
+	)
+	assert.Equal(
+		t,
+		filepath.Join(dir, "admin"),
+		cfg.AbsPath(cfg.AdminUI.Path),
 	)
 }
 
